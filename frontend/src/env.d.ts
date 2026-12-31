@@ -25,7 +25,8 @@ export interface WebChannelBridge {
   minimizeWindow(): void
   toggleMaximizeWindow(): void
   closeWindow(): void
-  getPromptCatalog(callback: (value: string) => void): void
+  getPromptCatalog(callback: (value: string | Record<string, string>) => void): void
+  getPersonaQuickTemplates(callback: (value: string | Record<string, string>) => void): void
   addKnowledgeNote(title: string, body: string): boolean
   toggleKnowledgeDocument(docId: string, enabled: boolean): boolean
   previewKnowledgeDocument(docId: string, callback: (value: string) => void): void

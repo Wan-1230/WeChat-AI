@@ -207,6 +207,9 @@ input[type='range'] { accent-color: var(--accent); box-shadow: none; }
 .persona-item small { color: var(--muted); font-size: 10px; }
 .persona-avatar, .name-avatar { display: grid; width: 28px; height: 28px; place-items: center; color: var(--accent); background: var(--accent-soft); border: 1px solid rgba(37, 99, 235, .16); border-radius: 8px; }
 .persona-item i { width: 5px; height: 5px; margin-left: auto; border-radius: 50%; }
+.persona-add { align-items: center; }
+.persona-add select { min-width: 150px; max-width: 180px; }
+.empty-state { padding: 28px 12px; color: var(--muted); font-size: 12px; text-align: center; border: 1px dashed var(--line); border-radius: 9px; }
 .inline-add { display: flex; gap: 7px; margin-top: 14px; padding-top: 13px; border-top: 1px solid var(--line); }
 .inline-add input { min-width: 0; flex: 1; height: 33px; padding: 0 10px; font-size: 11px; }
 .state-green { background: var(--success); }

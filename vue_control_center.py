@@ -12,7 +12,6 @@ import os
 import sys
 import threading
 import time
-import functools
 import http.server
 import socketserver
 from typing import Any
@@ -27,12 +26,16 @@ import wechat_bot_gui_dev as legacy
 
 
 BASE_DIR = legacy.WORKSPACE_DIR
-FRONTEND_DIR = os.path.join(BASE_DIR, "frontend", "dist")
+# PyInstaller stores read-only bundled resources under _MEIPASS while user
+# configuration and runtime data stay beside the executable.
+FRONTEND_DIR = os.path.join(legacy.RESOURCE_DIR, "frontend", "dist")
 
 
 class _FrontendServer:
     def __init__(self, directory: str):
-        handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=directory)
+        handler = lambda *args, **kwargs: http.server.SimpleHTTPRequestHandler(
+            *args, directory=directory, **kwargs
+        )
         self.server = socketserver.TCPServer(("127.0.0.1", 0), handler)
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
@@ -95,6 +98,10 @@ class AppBridge(QObject):
     @Slot(result=str)
     def getPromptCatalog(self) -> str:
         return _safe_json(getattr(legacy, "DEFAULT_PROMPTS", {}))
+
+    @Slot(result=str)
+    def getPersonaQuickTemplates(self) -> str:
+        return _safe_json(getattr(legacy, "PERSONA_QUICK_TEMPLATES", {}))
 
     @Slot(str, str, result=bool)
     def addKnowledgeNote(self, title: str, body: str) -> bool:
@@ -210,6 +217,7 @@ class AppBridge(QObject):
             "logs": self._read_log_tail(),
             "knowledge": knowledge,
             "promptCatalog": getattr(legacy, "DEFAULT_PROMPTS", {}),
+            "personaQuickTemplates": getattr(legacy, "PERSONA_QUICK_TEMPLATES", {}),
         }
 
     def _refresh_legacy_ui(self) -> None:

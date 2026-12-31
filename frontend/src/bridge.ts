@@ -1,4 +1,5 @@
 import type { WebChannelBridge } from './env'
+import { BUILTIN_PERSONAS, PERSONA_QUICK_TEMPLATES } from './data/personas'
 
 export type DemoState = {
   wx: { connected: boolean; version: string; hwnd: number | null; offscreen: boolean; minimized: boolean }
@@ -7,6 +8,7 @@ export type DemoState = {
   logs: string
   knowledge: { enabled: boolean; docs: Array<Record<string, any>>; chunks: number; characters: number }
   promptCatalog: Record<string, string>
+  personaQuickTemplates: Record<string, string>
 }
 
 const demoState: DemoState = {
@@ -34,6 +36,7 @@ const demoState: DemoState = {
     '🌟 真人日常 · 随和自然 (默认)': '你就是微信账号主人本人，正在用手机随手回好友微信。请用第一人称自然口语回复，像平时和熟人发微信一样轻松接地气。',
     '✏️ 自由定制': '你就是微信账号主人本人，正在用手机自然回复好友消息。请用第一人称日常口语简短回应。',
   },
+  personaQuickTemplates: { ...PERSONA_QUICK_TEMPLATES },
 }
 
 let bridge: WebChannelBridge | null = null
@@ -42,8 +45,8 @@ let logListeners: Array<(text: string) => void> = []
 let toastListeners: Array<(text: string) => void> = []
 let sandboxListeners: Array<(text: string) => void> = []
 
-function parseState(raw: string): DemoState {
-  try { return JSON.parse(raw) as DemoState } catch { return demoState }
+function parseState(raw: string | DemoState): DemoState {
+  try { return typeof raw === 'string' ? JSON.parse(raw) as DemoState : raw } catch { return structuredClone(demoState) }
 }
 function notifyState(state: DemoState) { stateListeners.forEach((listener) => listener(state)) }
 function notifyLog(text: string) { logListeners.forEach((listener) => listener(text)) }
@@ -145,6 +148,18 @@ export function getPromptCatalog(): Promise<Record<string, string>> {
       resolve((typeof raw === 'string' ? JSON.parse(raw) : raw) as Record<string, string>)
     } catch {
       resolve(structuredClone(demoState.promptCatalog))
+    }
+  }))
+}
+
+export function getPersonaQuickTemplates(): Promise<Record<string, string>> {
+  if (!bridge) return Promise.resolve(structuredClone(demoState.personaQuickTemplates))
+  return new Promise((resolve) => bridge!.getPersonaQuickTemplates((raw) => {
+    try {
+      const parsed = (typeof raw === 'string' ? JSON.parse(raw) : raw) as Record<string, string>
+      resolve(parsed && typeof parsed === 'object' ? parsed : {})
+    } catch {
+      resolve(structuredClone(demoState.personaQuickTemplates))
     }
   }))
 }

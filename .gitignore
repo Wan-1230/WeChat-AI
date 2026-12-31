@@ -34,6 +34,8 @@ MANIFEST
 *.msi
 *.7z
 *.rar
+test-package/
+测试包/
 
 # User specific runtime & sensitive configuration
 wechat_config_dev.json
