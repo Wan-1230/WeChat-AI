@@ -972,8 +972,8 @@ class WeChatBotGUI(FramelessMainWindow):
             "ai_engine": "openai_api",
             "openai_api": {
                 "api_key": "",
-                "api_base": "https://api.xiaomimimo.com/v1",
-                "model": "mimo-v2.6-flash",
+                "api_base": "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1",
+                "model": "deepseek-v4.1-flash-1214",
                 "temperature": 0.7,
             },
             "system_prompt": DEFAULT_PROMPTS["🌟 真人日常 · 随和自然 (默认)"],
@@ -1138,10 +1138,10 @@ class WeChatBotGUI(FramelessMainWindow):
         oa = c.get("openai_api") or {}
 
         self.enginePage.entApiBase.setText(
-            oa.get("api_base") or "https://api.xiaomimimo.com/v1"
+            oa.get("api_base") or "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1"
         )
         self.enginePage.entApiKey.setText(oa.get("api_key") or "")
-        self.enginePage.entModel.setText(oa.get("model") or "mimo-v2.6-flash")
+        self.enginePage.entModel.setText(oa.get("model") or "deepseek-v4.1-flash-1214")
         try:
             self.enginePage.spinTemp.setValue(float(oa.get("temperature", 0.7)))
         except Exception:
@@ -1850,9 +1850,9 @@ class WeChatBotGUI(FramelessMainWindow):
         oa = self.config_data.get("openai_api") or {}
         api_key = (oa.get("api_key") or "").strip()
         api_base = (
-            oa.get("api_base") or "https://api.xiaomimimo.com/v1"
+            oa.get("api_base") or "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1"
         ).strip().rstrip("/")
-        model = oa.get("model") or "mimo-v2.6-flash"
+        model = oa.get("model") or "deepseek-v4.1-flash-1214"
         temperature = _safe_float(oa.get("temperature", 0.7), 0.7, 0.0, 2.0)
 
         if not api_key:

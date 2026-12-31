@@ -92,6 +92,95 @@ class AppBridge(QObject):
         if window:
             window.close()
 
+    @Slot(result=str)
+    def getPromptCatalog(self) -> str:
+        return _safe_json(getattr(legacy, "DEFAULT_PROMPTS", {}))
+
+    @Slot(str, str, result=bool)
+    def addKnowledgeNote(self, title: str, body: str) -> bool:
+        if not legacy.kb_engine:
+            return False
+        try:
+            legacy.kb_engine.get_manager().add_text_note(title, body)
+            self._emit_state()
+            return True
+        except Exception as exc:
+            self.toastRaised.emit(f"保存知识库笔记失败：{exc}")
+            return False
+
+    @Slot(str, bool, result=bool)
+    def toggleKnowledgeDocument(self, doc_id: str, enabled: bool) -> bool:
+        if not legacy.kb_engine:
+            return False
+        try:
+            result = legacy.kb_engine.get_manager().toggle_document(doc_id, enabled)
+            self._emit_state()
+            return result is not None
+        except Exception as exc:
+            self.toastRaised.emit(f"切换知识库文档失败：{exc}")
+            return False
+
+    @Slot(str, result=str)
+    def previewKnowledgeDocument(self, doc_id: str) -> str:
+        if not legacy.kb_engine:
+            return ""
+        doc = legacy.kb_engine.get_manager().get_document(doc_id)
+        if not doc:
+            return ""
+        chunks = doc.get("chunks") or []
+        return _safe_json({"name": doc.get("name", ""), "chunks": chunks[:12]})
+
+    @Slot(str, result=str)
+    def searchKnowledge(self, query: str) -> str:
+        if not legacy.kb_engine or not query.strip():
+            return ""
+        try:
+            cfg = self._gui.config_data.get("knowledge_base") or {}
+            return _safe_json(legacy.kb_engine.retrieve_for_query(query.strip(), cfg))
+        except Exception as exc:
+            return _safe_json({"error": str(exc)})
+
+    @Slot(result=bool)
+    def openKnowledgeFolder(self) -> bool:
+        if not legacy.kb_engine:
+            return False
+        try:
+            folder = legacy.kb_engine.get_manager().kb_dir
+            os.makedirs(folder, exist_ok=True)
+            os.startfile(folder)
+            return True
+        except Exception as exc:
+            self.toastRaised.emit(f"打开知识库目录失败：{exc}")
+            return False
+
+    @Slot(result=bool)
+    def openLogFile(self) -> bool:
+        try:
+            os.startfile(legacy.LOG_FILE)
+            return True
+        except Exception as exc:
+            self.toastRaised.emit(f"打开日志失败：{exc}")
+            return False
+
+    @Slot(result=bool)
+    def clearLogs(self) -> bool:
+        try:
+            self._gui.clear_logs()
+            self._emit_state()
+            return True
+        except Exception as exc:
+            self.toastRaised.emit(f"清空日志失败：{exc}")
+            return False
+
+    @Slot(result=bool)
+    def createDesktopShortcut(self) -> bool:
+        try:
+            self._gui.create_desktop_shortcut()
+            return True
+        except Exception as exc:
+            self.toastRaised.emit(f"创建快捷方式失败：{exc}")
+            return False
+
     def _state(self) -> dict[str, Any]:
         hwnd, version = legacy.get_wechat_hwnd(force_refresh=False)
         running, pid = self._gui.is_bot_running()
@@ -120,6 +209,7 @@ class AppBridge(QObject):
             "config": config,
             "logs": self._read_log_tail(),
             "knowledge": knowledge,
+            "promptCatalog": getattr(legacy, "DEFAULT_PROMPTS", {}),
         }
 
     def _refresh_legacy_ui(self) -> None:
@@ -136,11 +226,12 @@ class AppBridge(QObject):
             manager = legacy.kb_engine.get_manager()
             data = manager.list_documents()
             docs = data if isinstance(data, list) else []
+            enabled_docs = [item for item in docs if item.get("enabled", True)]
             return {
                 "enabled": bool((self._gui.config_data.get("knowledge_base") or {}).get("enabled", True)),
                 "docs": docs,
-                "chunks": sum(int(item.get("chunk_count", 0) or 0) for item in docs),
-                "characters": sum(int(item.get("char_count", 0) or 0) for item in docs),
+                "chunks": sum(int(item.get("chunk_count", 0) or 0) for item in enabled_docs),
+                "characters": sum(int(item.get("char_count", 0) or 0) for item in enabled_docs),
             }
         except Exception:
             return {"enabled": True, "docs": [], "chunks": 0, "characters": 0}
@@ -250,8 +341,8 @@ class AppBridge(QObject):
         if not api_key:
             return "❌ 请先在【AI 引擎】设置中填入有效的 API Key。"
 
-        base = str(oa.get("api_base") or "https://api.xiaomimimo.com/v1").rstrip("/")
-        model = str(oa.get("model") or "mimo-v2.6-flash")
+        base = str(oa.get("api_base") or "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1").rstrip("/")
+        model = str(oa.get("model") or "deepseek-v4.1-flash-1214")
         prompt = str(config.get("system_prompt") or "请用自然微信口语回复。")
         url = base if base.endswith("/chat/completions") else f"{base}/chat/completions"
         headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}

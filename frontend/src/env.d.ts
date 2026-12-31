@@ -25,6 +25,15 @@ export interface WebChannelBridge {
   minimizeWindow(): void
   toggleMaximizeWindow(): void
   closeWindow(): void
+  getPromptCatalog(callback: (value: string) => void): void
+  addKnowledgeNote(title: string, body: string): boolean
+  toggleKnowledgeDocument(docId: string, enabled: boolean): boolean
+  previewKnowledgeDocument(docId: string, callback: (value: string) => void): void
+  searchKnowledge(query: string, callback: (value: string) => void): void
+  openKnowledgeFolder(): boolean
+  openLogFile(): boolean
+  clearLogs(): boolean
+  createDesktopShortcut(): boolean
   sandboxFinished: { connect(callback: (value: string) => void): void }
   stateChanged: { connect(callback: (value: string) => void): void }
   logAppended: { connect(callback: (value: string) => void): void }

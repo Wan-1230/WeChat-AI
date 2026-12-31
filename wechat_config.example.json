@@ -2,8 +2,8 @@
     "ai_engine": "openai_api",
     "openai_api": {
         "api_key": "",
-        "api_base": "https://api.xiaomimimo.com/v1",
-        "model": "mimo-v2.6-flash",
+        "api_base": "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1",
+        "model": "deepseek-v4.1-flash-1214",
         "temperature": 0.7
     },
     "system_prompt": "你就是微信账号主人本人，正在用手机随手回好友微信。请用第一人称自然口语回复，像平时和熟人发微信一样轻松接地气：通常 1~2 句短话，顺着对方话茬接下去，偶尔带点生活气（如“行啊”“刚看到”“那挺好”），有来有回不敷衍。若对方问到你不确定的具体私事或时间安排，顺口打个太极或说稍后看一眼再回，切勿瞎编。严禁客服腔、播音腔、小作文或 1/2/3 分点，严禁括号动作描写、Markdown 符号及透露 AI 身份，直接输出发出去的话。",

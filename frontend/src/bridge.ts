@@ -6,13 +6,14 @@ export type DemoState = {
   config: Record<string, any>
   logs: string
   knowledge: { enabled: boolean; docs: Array<Record<string, any>>; chunks: number; characters: number }
+  promptCatalog: Record<string, string>
 }
 
 const demoState: DemoState = {
   wx: { connected: true, version: '4.x', hwnd: 1247572, offscreen: false, minimized: false },
   bot: { running: false, pid: null, paused: false },
   config: {
-    openai_api: { api_key: '', api_base: 'https://api.xiaomimimo.com/v1', model: 'mimo-v2.6-flash', temperature: 0.7 },
+    openai_api: { api_key: '', api_base: 'https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1', model: 'deepseek-v4.1-flash-1214', temperature: 0.7 },
     system_prompt: '你就是微信账号主人本人，正在用手机随手回好友微信。请用第一人称自然口语回复。',
     prompt_preset: '🌟 真人日常 · 随和自然 (默认)',
     whitelist_mode: true,
@@ -29,6 +30,10 @@ const demoState: DemoState = {
   },
   logs: '05:20:14  控制中心已启动\n05:20:14  已检测到微信 4.x 主窗口\n05:20:15  等待 AI 守护进程启动\n',
   knowledge: { enabled: true, docs: [], chunks: 0, characters: 0 },
+  promptCatalog: {
+    '🌟 真人日常 · 随和自然 (默认)': '你就是微信账号主人本人，正在用手机随手回好友微信。请用第一人称自然口语回复，像平时和熟人发微信一样轻松接地气。',
+    '✏️ 自由定制': '你就是微信账号主人本人，正在用手机自然回复好友消息。请用第一人称日常口语简短回应。',
+  },
 }
 
 let bridge: WebChannelBridge | null = null
@@ -131,6 +136,42 @@ export function addKnowledgeFile(path: string) {
 export function removeKnowledgeDocument(docId: string) {
   if (!bridge) return false
   return bridge.removeKnowledgeDocument(docId)
+}
+
+export function getPromptCatalog(): Promise<Record<string, string>> {
+  if (!bridge) return Promise.resolve(structuredClone(demoState.promptCatalog))
+  return new Promise((resolve) => bridge!.getPromptCatalog((raw) => {
+    try {
+      resolve((typeof raw === 'string' ? JSON.parse(raw) : raw) as Record<string, string>)
+    } catch {
+      resolve(structuredClone(demoState.promptCatalog))
+    }
+  }))
+}
+
+export function addKnowledgeNote(title: string, body: string) {
+  if (!bridge) return false
+  return bridge.addKnowledgeNote(title, body)
+}
+
+export function toggleKnowledgeDocument(docId: string, enabled: boolean) {
+  if (!bridge) return false
+  return bridge.toggleKnowledgeDocument(docId, enabled)
+}
+
+export function previewKnowledgeDocument(docId: string): Promise<string> {
+  if (!bridge) return Promise.resolve('')
+  return new Promise((resolve) => bridge!.previewKnowledgeDocument(docId, resolve))
+}
+
+export function searchKnowledge(query: string): Promise<string> {
+  if (!bridge) return Promise.resolve('')
+  return new Promise((resolve) => bridge!.searchKnowledge(query, resolve))
+}
+
+export function invokeNativeAction(action: 'openKnowledgeFolder' | 'openLogFile' | 'clearLogs' | 'createDesktopShortcut') {
+  if (!bridge) return false
+  return bridge[action]()
 }
 
 export function invokeWindowAction(action: 'startWindowDrag' | 'minimizeWindow' | 'toggleMaximizeWindow' | 'closeWindow') {

@@ -47,7 +47,7 @@ function action(action: 'startBot' | 'stopBot' | 'restartBot' | 'toggleOffscreen
     </div>
 
     <Panel title="运行轨迹" subtitle="最近的窗口状态、识别事件与回复动作">
-      <template #tools><button class="text-button"><Terminal :size="14" /> 查看日志</button></template>
+      <template #tools><div class="panel-tools"><button class="text-button" @click="app.nativeAction('openLogFile')"><Terminal :size="14" /> 查看日志</button><button class="text-button" @click="app.nativeAction('clearLogs')">清空日志</button></div></template>
       <div class="timeline">
         <div v-for="(line, index) in logLines" :key="line + index" class="timeline-row">
           <span class="timeline-dot" :class="index === logLines.length - 1 ? 'active' : ''" />
@@ -62,6 +62,7 @@ function action(action: 'startBot' | 'stopBot' | 'restartBot' | 'toggleOffscreen
         <button @click="action('restartBot')"><RotateCcw :size="17" /><b>重启服务</b><small>刷新后台守护进程</small></button>
         <button @click="app.setRoute('sandbox')"><Send :size="17" /><b>测试回复</b><small>进入回复预览</small></button>
         <button @click="app.setRoute('guard')"><ShieldCheck :size="17" /><b>检查防火墙</b><small>查看名单策略</small></button>
+        <button @click="app.nativeAction('createDesktopShortcut')"><Terminal :size="17" /><b>创建快捷方式</b><small>放到 Windows 桌面</small></button>
       </div>
     </Panel>
 

@@ -313,8 +313,8 @@ def load_config():
         "ai_engine": "openai_api",
         "openai_api": {
             "api_key": "",
-            "api_base": "https://api.xiaomimimo.com/v1",
-            "model": "mimo-v2.6-flash",
+            "api_base": "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1",
+            "model": "deepseek-v4.1-flash-1214",
             "temperature": 0.7
         },
         "system_prompt": "你现在是微信账号的主人（真实本人）。请以我（主人本人）的第一人称、自然口语、亲切随和的日常语气直接回复微信好友的消息。就像我本人在用手机打字聊天一样自然。严禁透露任何AI、机器人或助理身份，严禁使用客套机械的客服腔，严禁输出任何解释或markdown格式，直接输出我回复的那句话。",
@@ -1696,10 +1696,10 @@ def generate_ai_reply(sender, message_content, images=None):
 
     oa = cfg.get("openai_api") or {}
     # 优先读取 GUI 维护的 openai_api.*，仅当为空时兼容遗留顶层键
-    api_base = str(oa.get("api_base") or cfg.get("api_url") or "https://api.xiaomimimo.com/v1").strip().rstrip("/")
+    api_base = str(oa.get("api_base") or cfg.get("api_url") or "https://token-plan.maas.qianwenaiapi.com/compatible-mode/v1").strip().rstrip("/")
     url = api_base if api_base.endswith("/chat/completions") else f"{api_base}/chat/completions"
     key = oa.get("api_key") or cfg.get("api_key") or ""
-    model = oa.get("model") or cfg.get("api_model") or "mimo-v2.6-flash"
+    model = oa.get("model") or cfg.get("api_model") or "deepseek-v4.1-flash-1214"
     temperature = cfg_float(oa, "temperature", 0.7)
     
     if not key or not url:
