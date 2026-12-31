@@ -31,7 +31,7 @@ AllowNoIcons=yes
 Name: "chinesesimp"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
-Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: "附加快捷方式："; Flags: unchecked
+Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: "附加快捷方式："
 
 [Files]
 Source: "{#PackageDir}\wechat_ai_control_center.exe"; DestDir: "{app}"; Flags: ignoreversion
