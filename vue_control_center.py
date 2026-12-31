@@ -17,11 +17,11 @@ import http.server
 import socketserver
 from typing import Any
 
-from PySide6.QtCore import QFile, QIODevice, QObject, QTimer, QUrl, Signal, Slot
+from PySide6.QtCore import QFile, QIODevice, QObject, QTimer, QUrl, Qt, Signal, Slot
 from PySide6.QtGui import QIcon
 from PySide6.QtWebChannel import QWebChannel
 from PySide6.QtWebEngineWidgets import QWebEngineView
-from PySide6.QtWidgets import QApplication, QFileDialog, QMainWindow
+from PySide6.QtWidgets import QApplication, QFileDialog, QMainWindow, QMenu, QSystemTrayIcon
 
 import wechat_bot_gui_dev as legacy
 
@@ -63,6 +63,34 @@ class AppBridge(QObject):
         self._monitor_timer.timeout.connect(self._emit_state)
         self._monitor_timer.start(1200)
         self._last_log_size = 0
+
+    def _window(self) -> QMainWindow | None:
+        parent = self.parent()
+        return parent if isinstance(parent, QMainWindow) else None
+
+    @Slot()
+    def startWindowDrag(self) -> None:
+        window = self._window()
+        if window and window.windowHandle():
+            window.windowHandle().startSystemMove()
+
+    @Slot()
+    def minimizeWindow(self) -> None:
+        window = self._window()
+        if window:
+            window.showMinimized()
+
+    @Slot()
+    def toggleMaximizeWindow(self) -> None:
+        window = self._window()
+        if window:
+            window.showNormal() if window.isMaximized() else window.showMaximized()
+
+    @Slot()
+    def closeWindow(self) -> None:
+        window = self._window()
+        if window:
+            window.close()
 
     def _state(self) -> dict[str, Any]:
         hwnd, version = legacy.get_wechat_hwnd(force_refresh=False)
@@ -256,12 +284,24 @@ class AppBridge(QObject):
 class VueControlCenter(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
+        self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Window)
         self.setWindowTitle("微信 AI 自动回复 · Vue 控制中心")
         self.resize(1280, 820)
         self.setMinimumSize(1040, 700)
         icon_path = legacy.WeChatBotGUI._resolve_icon_path()
         if icon_path:
             self.setWindowIcon(QIcon(icon_path))
+        self._tray_icon = QSystemTrayIcon(self.windowIcon(), self)
+        self._tray_icon.setToolTip("微信 AI 自动回复")
+        tray_menu = QMenu(self)
+        show_action = tray_menu.addAction("打开控制中心")
+        show_action.triggered.connect(self._show_from_tray)
+        tray_menu.addSeparator()
+        close_action = tray_menu.addAction("退出")
+        close_action.triggered.connect(self.close)
+        self._tray_icon.setContextMenu(tray_menu)
+        self._tray_icon.activated.connect(self._on_tray_activated)
+        self._tray_icon.show()
 
         self._frontend_server = _FrontendServer(FRONTEND_DIR)
         self.bridge = AppBridge(self)
@@ -283,6 +323,15 @@ class VueControlCenter(QMainWindow):
             index_html = handle.read()
         self.view.setHtml(index_html, index_url)
 
+    def _show_from_tray(self) -> None:
+        self.showNormal()
+        self.raise_()
+        self.activateWindow()
+
+    def _on_tray_activated(self, reason: QSystemTrayIcon.ActivationReason) -> None:
+        if reason == QSystemTrayIcon.ActivationReason.Trigger:
+            self._show_from_tray()
+
     def closeEvent(self, event) -> None:
         try:
             self.bridge._gui.is_monitoring = False
@@ -290,6 +339,7 @@ class VueControlCenter(QMainWindow):
         except Exception:
             pass
         self._frontend_server.close()
+        self._tray_icon.hide()
         super().closeEvent(event)
 
 

@@ -132,3 +132,9 @@ export function removeKnowledgeDocument(docId: string) {
   if (!bridge) return false
   return bridge.removeKnowledgeDocument(docId)
 }
+
+export function invokeWindowAction(action: 'startWindowDrag' | 'minimizeWindow' | 'toggleMaximizeWindow' | 'closeWindow') {
+  if (!bridge) return false
+  bridge[action]()
+  return true
+}

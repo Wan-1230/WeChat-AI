@@ -693,6 +693,7 @@ class WeChatBotGUI(FramelessMainWindow):
     @staticmethod
     def _resolve_icon_path() -> str:
         for fname in (
+            "wechat_ai_auto_reply.ico",
             "wechat_sky_blue_unread_ai_v4.ico",
             "wechat_sky_blue_v2.ico",
             "wechat_sky_blue_ai_v3.ico",

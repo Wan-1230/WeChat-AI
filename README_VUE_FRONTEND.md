@@ -43,4 +43,11 @@ cd ..
 - 动效集中在页面进入、侧栏收起、按钮悬停和状态切换，减少大面积发光、粒子和营销式装饰
 - Vue Bits 组件保留在本地源码中，仅使用适合桌面工作台的交互组件
 
+## 桌面窗口与图标
+
+- Vue 控制中心使用无边框 `QMainWindow`，页面顶栏承载拖动、双击最大化、最小化、最大化和关闭操作
+- 窗口图标、任务栏图标、Windows 通知区域托盘图标和桌面快捷方式统一使用 `wechat_ai_auto_reply.ico`
+- 新图标源图位于 `frontend/src/assets/wechat-ai-mark.png`
+- PyInstaller 入口位于 `packaging/wechat_ai_auto_reply.spec`
+
 旧版 PySide6 控制中心仍由 `wechat_bot_gui_dev.py` 保留，便于回退和对照验收。
