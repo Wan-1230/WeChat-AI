@@ -1,0 +1,22 @@
+/* 创诺 AI 助手 — 项目内置字体。拉丁/西文使用 OpenAI Sans，中文使用 Noto Sans SC。 */
+@font-face {
+  font-family: 'ChuangNuo Sans';
+  src: url('./OpenAISans-Regular.b55d597a01.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'ChuangNuo Sans';
+  src: url('./OpenAISans-Medium.bb7acdf308.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'ChuangNuo Sans';
+  src: url('./OpenAISans-Semibold.ba1cdafb47.woff2') format('woff2');
+  font-weight: 600 700;
+  font-style: normal;
+  font-display: swap;
+}

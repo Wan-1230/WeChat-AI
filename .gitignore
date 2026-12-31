@@ -56,6 +56,15 @@ knowledge_base/
 *.swo
 .DS_Store
 Thumbs.db
+node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/src/**/*.js
+frontend/src/**/*.d.ts
+frontend/*.tsbuildinfo
+frontend/vite.config.js
+frontend/vite.config.d.ts
+frontend/tsconfig*.tsbuildinfo
 
 # Local notes & documentation
 口述文案*.md

@@ -1,0 +1,304 @@
+"""Vue 3 control center hosted by PySide6 QWebEngineView.
+
+The legacy QWidget control center remains available in wechat_bot_gui_dev.py.
+This host exposes the existing local runtime through Qt WebChannel and keeps
+the Vue application independent from Windows APIs and filesystem details.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+import threading
+import time
+import functools
+import http.server
+import socketserver
+from typing import Any
+
+from PySide6.QtCore import QFile, QIODevice, QObject, QTimer, QUrl, Signal, Slot
+from PySide6.QtGui import QIcon
+from PySide6.QtWebChannel import QWebChannel
+from PySide6.QtWebEngineWidgets import QWebEngineView
+from PySide6.QtWidgets import QApplication, QFileDialog, QMainWindow
+
+import wechat_bot_gui_dev as legacy
+
+
+BASE_DIR = legacy.WORKSPACE_DIR
+FRONTEND_DIR = os.path.join(BASE_DIR, "frontend", "dist")
+
+
+class _FrontendServer:
+    def __init__(self, directory: str):
+        handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=directory)
+        self.server = socketserver.TCPServer(("127.0.0.1", 0), handler)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    @property
+    def url(self) -> str:
+        return f"http://127.0.0.1:{self.server.server_address[1]}/index.html"
+
+    def close(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+
+
+def _safe_json(value: Any) -> str:
+    return json.dumps(value, ensure_ascii=False)
+
+
+class AppBridge(QObject):
+    stateChanged = Signal(str)
+    logAppended = Signal(str)
+    toastRaised = Signal(str)
+    sandboxFinished = Signal(str)
+
+    def __init__(self, parent: QObject | None = None) -> None:
+        super().__init__(parent)
+        self._gui = legacy.WeChatBotGUI()
+        self._monitor_timer = QTimer(self)
+        self._monitor_timer.timeout.connect(self._emit_state)
+        self._monitor_timer.start(1200)
+        self._last_log_size = 0
+
+    def _state(self) -> dict[str, Any]:
+        hwnd, version = legacy.get_wechat_hwnd(force_refresh=False)
+        running, pid = self._gui.is_bot_running()
+        offscreen = False
+        minimized = False
+        if hwnd:
+            rect = legacy.wintypes.RECT()
+            legacy.user32.GetWindowRect(hwnd, legacy.ctypes.byref(rect))
+            minimized = bool(legacy.user32.IsIconic(hwnd))
+            offscreen = not minimized and legacy._is_rect_offscreen(rect)
+        config = self._gui.config_data
+        knowledge = self._knowledge_state()
+        return {
+            "wx": {
+                "connected": bool(hwnd),
+                "version": f"{version}.x" if version else "",
+                "hwnd": int(hwnd) if hwnd else None,
+                "offscreen": offscreen,
+                "minimized": minimized,
+            },
+            "bot": {
+                "running": bool(running),
+                "pid": int(pid) if pid else None,
+                "paused": bool(running and minimized),
+            },
+            "config": config,
+            "logs": self._read_log_tail(),
+            "knowledge": knowledge,
+        }
+
+    def _refresh_legacy_ui(self) -> None:
+        """Keep the hidden legacy window as a service host without forcing its pages visible."""
+        try:
+            self._gui.load_settings_to_ui()
+        except Exception:
+            pass
+
+    def _knowledge_state(self) -> dict[str, Any]:
+        if legacy.kb_engine is None:
+            return {"enabled": True, "docs": [], "chunks": 0, "characters": 0}
+        try:
+            manager = legacy.kb_engine.get_manager()
+            data = manager.list_documents()
+            docs = data if isinstance(data, list) else []
+            return {
+                "enabled": bool((self._gui.config_data.get("knowledge_base") or {}).get("enabled", True)),
+                "docs": docs,
+                "chunks": sum(int(item.get("chunk_count", 0) or 0) for item in docs),
+                "characters": sum(int(item.get("char_count", 0) or 0) for item in docs),
+            }
+        except Exception:
+            return {"enabled": True, "docs": [], "chunks": 0, "characters": 0}
+
+    def _read_log_tail(self) -> str:
+        path = legacy.LOG_FILE
+        if not os.path.exists(path):
+            return ""
+        try:
+            with open(path, "rb") as handle:
+                handle.seek(max(0, os.path.getsize(path) - 32768))
+                return handle.read().decode("utf-8", errors="replace")
+        except OSError:
+            return ""
+
+    def _emit_state(self) -> None:
+        self.stateChanged.emit(_safe_json(self._state()))
+
+    @Slot(result=str)
+    def getState(self) -> str:
+        return _safe_json(self._state())
+
+    @Slot(str, result=bool)
+    def saveConfig(self, payload: str) -> bool:
+        try:
+            data = json.loads(payload)
+            if not isinstance(data, dict):
+                return False
+            self._gui.config_data = data
+            ok = self._gui.save_config()
+            if ok:
+                self._refresh_legacy_ui()
+                self.toastRaised.emit("配置已保存并生效")
+                self._emit_state()
+            return bool(ok)
+        except Exception as exc:
+            self.toastRaised.emit(f"保存配置失败：{exc}")
+            return False
+
+    @Slot(result=bool)
+    def startBot(self) -> bool:
+        self._gui.start_bot()
+        self.toastRaised.emit("正在启动 AI 守护进程")
+        QTimer.singleShot(900, self._emit_state)
+        return True
+
+    @Slot(result=bool)
+    def stopBot(self) -> bool:
+        self._gui.stop_bot()
+        self.toastRaised.emit("正在停止 AI 守护进程")
+        QTimer.singleShot(900, self._emit_state)
+        return True
+
+    @Slot(result=bool)
+    def restartBot(self) -> bool:
+        self._gui.restart_bot()
+        self.toastRaised.emit("正在重启 AI 守护进程")
+        QTimer.singleShot(900, self._emit_state)
+        return True
+
+    @Slot(result=bool)
+    def toggleOffscreen(self) -> bool:
+        self._gui.toggle_offscreen_wechat()
+        QTimer.singleShot(300, self._emit_state)
+        return True
+
+    @Slot(result=str)
+    def chooseKnowledgeFile(self) -> str:
+        path, _ = QFileDialog.getOpenFileName(
+            self._gui,
+            "选择知识库文件",
+            BASE_DIR,
+            "Documents (*.txt *.md *.docx *.csv *.pdf);;All files (*.*)",
+        )
+        return path
+
+    @Slot(str, result=bool)
+    def addKnowledgeFile(self, path: str) -> bool:
+        if not legacy.kb_engine or not path:
+            return False
+        try:
+            legacy.kb_engine.get_manager().add_file(path)
+            self.toastRaised.emit("知识库文档已加入索引")
+            self._emit_state()
+            return True
+        except Exception as exc:
+            self.toastRaised.emit(f"知识库导入失败：{exc}")
+            return False
+
+    @Slot(str, result=bool)
+    def removeKnowledgeDocument(self, doc_id: str) -> bool:
+        if not legacy.kb_engine:
+            return False
+        try:
+            legacy.kb_engine.get_manager().delete_document(doc_id)
+            self._emit_state()
+            return True
+        except Exception as exc:
+            self.toastRaised.emit(f"删除知识库文档失败：{exc}")
+            return False
+
+    @Slot(str, str, str, result=str)
+    def runSandboxTest(self, sender: str, message: str, image_path: str) -> str:
+        config = self._gui.config_data
+        oa = config.get("openai_api") or {}
+        api_key = str(oa.get("api_key") or "").strip()
+        if not api_key:
+            return "❌ 请先在【AI 引擎】设置中填入有效的 API Key。"
+
+        base = str(oa.get("api_base") or "https://api.xiaomimimo.com/v1").rstrip("/")
+        model = str(oa.get("model") or "mimo-v2.6-flash")
+        prompt = str(config.get("system_prompt") or "请用自然微信口语回复。")
+        url = base if base.endswith("/chat/completions") else f"{base}/chat/completions"
+        headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
+        payload = {
+            "model": model,
+            "messages": [
+                {"role": "system", "content": prompt},
+                {"role": "user", "content": f"好友【{sender or '测试好友'}】说：{message}"},
+            ],
+            "temperature": float(oa.get("temperature", 0.7) or 0.7),
+        }
+        def worker() -> None:
+            try:
+                response = legacy.requests.post(url, headers=headers, json=payload, timeout=12)
+                if response.status_code != 200:
+                    result = f"❌ API 请求失败（状态码 {response.status_code}）\n{response.text[:500]}"
+                else:
+                    data = response.json()
+                    raw = data.get("choices", [{}])[0].get("message", {}).get("content", "")
+                    reply = legacy.clean_ai_reply(raw)
+                    result = f"{reply}\n\n[知识库：当前 Bridge 版本未挂载测试上下文]\n[模型：{model}]"
+            except Exception as exc:
+                result = f"❌ 请求大模型出错：{exc}"
+            self.sandboxFinished.emit(result)
+
+        threading.Thread(target=worker, daemon=True).start()
+        return "⏳ 测试请求已发送，等待模型返回。"
+
+
+class VueControlCenter(QMainWindow):
+    def __init__(self) -> None:
+        super().__init__()
+        self.setWindowTitle("微信 AI 自动回复 · Vue 控制中心")
+        self.resize(1280, 820)
+        self.setMinimumSize(1040, 700)
+        icon_path = legacy.WeChatBotGUI._resolve_icon_path()
+        if icon_path:
+            self.setWindowIcon(QIcon(icon_path))
+
+        self._frontend_server = _FrontendServer(FRONTEND_DIR)
+        self.bridge = AppBridge(self)
+        self.channel = QWebChannel(self)
+        self.channel.registerObject("appBridge", self.bridge)
+        self.view = QWebEngineView(self)
+        self.view.page().setWebChannel(self.channel)
+        self.setCentralWidget(self.view)
+        index_path = os.path.join(FRONTEND_DIR, "index.html")
+        if not os.path.exists(index_path):
+            raise FileNotFoundError(f"未找到 Vue 构建产物：{index_path}，请先执行 npm run build")
+        qrc = QFile(":/qtwebchannel/qwebchannel.js")
+        if qrc.open(QIODevice.ReadOnly):
+            with open(os.path.join(FRONTEND_DIR, "qwebchannel.js"), "wb") as handle:
+                handle.write(bytes(qrc.readAll()))
+            qrc.close()
+        index_url = QUrl(self._frontend_server.url)
+        with open(index_path, "r", encoding="utf-8") as handle:
+            index_html = handle.read()
+        self.view.setHtml(index_html, index_url)
+
+    def closeEvent(self, event) -> None:
+        try:
+            self.bridge._gui.is_monitoring = False
+            self.bridge._gui.close()
+        except Exception:
+            pass
+        self._frontend_server.close()
+        super().closeEvent(event)
+
+
+def main() -> int:
+    app = QApplication(sys.argv)
+    window = VueControlCenter()
+    window.show()
+    return app.exec()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
