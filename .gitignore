@@ -38,6 +38,7 @@ test-package/
 测试包/
 installer/
 installer-test/
+white-screen-test/
 
 # User specific runtime & sensitive configuration
 wechat_config_dev.json

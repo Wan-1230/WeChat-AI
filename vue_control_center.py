@@ -13,12 +13,14 @@ import sys
 import threading
 import time
 import http.server
-import socketserver
+import mimetypes
+from urllib.parse import unquote, urlsplit
 from typing import Any
 
 from PySide6.QtCore import QFile, QIODevice, QObject, QTimer, QUrl, Qt, Signal, Slot
 from PySide6.QtGui import QIcon
 from PySide6.QtWebChannel import QWebChannel
+from PySide6.QtWebEngineCore import QWebEnginePage
 from PySide6.QtWebEngineWidgets import QWebEngineView
 from PySide6.QtWidgets import QApplication, QFileDialog, QMainWindow, QMenu, QSystemTrayIcon
 
@@ -33,10 +35,38 @@ FRONTEND_DIR = os.path.join(legacy.RESOURCE_DIR, "frontend", "dist")
 
 class _FrontendServer:
     def __init__(self, directory: str):
-        handler = lambda *args, **kwargs: http.server.SimpleHTTPRequestHandler(
-            *args, directory=directory, **kwargs
-        )
-        self.server = socketserver.TCPServer(("127.0.0.1", 0), handler)
+        class FrontendHandler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                request_path = unquote(urlsplit(self.path).path)
+                relative = request_path.lstrip("/") or "index.html"
+                candidate = os.path.abspath(os.path.join(directory, relative.replace("/", os.sep)))
+                root = os.path.abspath(directory)
+                if not (candidate == root or candidate.startswith(root + os.sep)):
+                    self.send_error(403)
+                    return
+                if not os.path.isfile(candidate):
+                    self.send_error(404)
+                    return
+                try:
+                    with open(candidate, "rb") as handle:
+                        content = handle.read()
+                    content_type = mimetypes.guess_type(candidate)[0] or "application/octet-stream"
+                    self.send_response(200)
+                    self.send_header("Content-Type", content_type)
+                    self.send_header("Content-Length", str(len(content)))
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    self.wfile.write(content)
+                except Exception:
+                    self.send_error(500)
+
+            def log_message(self, format_string, *args):
+                return
+
+        handler = FrontendHandler
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        self.server.daemon_threads = True
+        self.server.allow_reuse_address = True
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self.thread.start()
 
@@ -412,15 +442,15 @@ class VueControlCenter(QMainWindow):
         index_path = os.path.join(FRONTEND_DIR, "index.html")
         if not os.path.exists(index_path):
             raise FileNotFoundError(f"未找到 Vue 构建产物：{index_path}，请先执行 npm run build")
-        qrc = QFile(":/qtwebchannel/qwebchannel.js")
-        if qrc.open(QIODevice.ReadOnly):
-            with open(os.path.join(FRONTEND_DIR, "qwebchannel.js"), "wb") as handle:
-                handle.write(bytes(qrc.readAll()))
-            qrc.close()
+        qwebchannel_path = os.path.join(FRONTEND_DIR, "qwebchannel.js")
+        if not os.path.exists(qwebchannel_path):
+            qrc = QFile(":/qtwebchannel/qwebchannel.js")
+            if qrc.open(QIODevice.ReadOnly):
+                with open(qwebchannel_path, "wb") as handle:
+                    handle.write(bytes(qrc.readAll()))
+                qrc.close()
         index_url = QUrl(self._frontend_server.url)
-        with open(index_path, "r", encoding="utf-8") as handle:
-            index_html = handle.read()
-        self.view.setHtml(index_html, index_url)
+        self.view.setUrl(index_url)
 
     def _show_from_tray(self) -> None:
         self.showNormal()
@@ -437,7 +467,6 @@ class VueControlCenter(QMainWindow):
             self.bridge._gui.close()
         except Exception:
             pass
-        self._frontend_server.close()
         self._tray_icon.hide()
         super().closeEvent(event)
 
