@@ -36,6 +36,8 @@ MANIFEST
 *.rar
 test-package/
 测试包/
+installer/
+installer-test/
 
 # User specific runtime & sensitive configuration
 wechat_config_dev.json
