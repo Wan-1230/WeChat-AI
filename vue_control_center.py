@@ -414,7 +414,7 @@ class VueControlCenter(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
         self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Window)
-        self.setWindowTitle("微信 AI 自动回复 · Vue 控制中心")
+        self.setWindowTitle("微信 AI 自动回复")
         self.resize(1280, 820)
         self.setMinimumSize(1040, 700)
         icon_path = legacy.WeChatBotGUI._resolve_icon_path()

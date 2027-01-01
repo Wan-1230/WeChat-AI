@@ -604,7 +604,7 @@ class WeChatBotGUI(FramelessMainWindow):
         ico_file = self._resolve_icon_path()
         self._app_icon = QIcon(ico_file) if ico_file else QIcon()
         super().__init__(
-            title="微信 AI 自动回复 · 控制中心",
+            title="微信 AI 自动回复",
             app_icon=self._app_icon,
         )
         self.resize(1100, 740)
