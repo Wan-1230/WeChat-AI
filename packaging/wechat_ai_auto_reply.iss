@@ -14,6 +14,9 @@ DefaultDirName={localappdata}\微信AI自动回复
 DisableDirPage=no
 UsePreviousAppDir=yes
 AlwaysShowDirOnReadyPage=yes
+LanguageDetectionMethod=none
+UsePreviousLanguage=no
+ShowLanguageDialog=yes
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
@@ -31,10 +34,19 @@ Uninstallable=yes
 AllowNoIcons=yes
 
 [Languages]
-Name: "chinesesimp"; MessagesFile: "compiler:Default.isl"
+Name: "chinesesimp"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
+Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[CustomMessages]
+chinesesimp.CreateDesktopShortcut=创建桌面快捷方式
+english.CreateDesktopShortcut=Create a desktop shortcut
+chinesesimp.AdditionalShortcuts=附加快捷方式：
+english.AdditionalShortcuts=Additional shortcuts:
+chinesesimp.StartApp=启动{#AppName}
+english.StartApp=Start {#AppName}
 
 [Tasks]
-Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: "附加快捷方式："
+Name: "desktopicon"; Description: "{cm:CreateDesktopShortcut}"; GroupDescription: "{cm:AdditionalShortcuts}"
 
 [Files]
 Source: "{#PackageDir}\wechat_ai_control_center.exe"; DestDir: "{app}"; Flags: ignoreversion
@@ -48,4 +60,4 @@ Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExeName}"; WorkingDir: "{app}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExeName}"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\{#AppExeName}"; Description: "启动{#AppName}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#AppExeName}"; Description: "{cm:StartApp}"; Flags: nowait postinstall skipifsilent
